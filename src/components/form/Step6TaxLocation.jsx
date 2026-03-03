@@ -108,7 +108,7 @@ export default function Step6TaxLocation({ data, update, onBack, onSubmit }) {
         </div>
       </div>
       <p className="mb-6 text-xs italic text-gray-400">
-        Tax rates are estimated using 2025 IRS federal tax brackets, your gross
+        Tax rates are estimated using 2026 IRS federal tax brackets, your gross
         income of {formatCurrency(grossIncome)}, and filing status of &ldquo;
         {tl.filingStatus === 'mfj' ? 'Married Filing Jointly' : 'Single'}
         &rdquo;. Standard deduction applied.

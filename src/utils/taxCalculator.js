@@ -1,25 +1,25 @@
-// 2025 IRS Federal Income Tax Brackets
+// 2026 IRS Federal Income Tax Brackets (Revenue Procedure 2025-32)
 const BRACKETS_SINGLE = [
-  { min: 0, max: 11925, rate: 10 },
-  { min: 11925, max: 48475, rate: 12 },
-  { min: 48475, max: 103350, rate: 22 },
-  { min: 103350, max: 197300, rate: 24 },
-  { min: 197300, max: 250525, rate: 32 },
-  { min: 250525, max: 626350, rate: 35 },
-  { min: 626350, max: Infinity, rate: 37 },
+  { min: 0, max: 12400, rate: 10 },
+  { min: 12400, max: 50400, rate: 12 },
+  { min: 50400, max: 105700, rate: 22 },
+  { min: 105700, max: 201775, rate: 24 },
+  { min: 201775, max: 256225, rate: 32 },
+  { min: 256225, max: 640600, rate: 35 },
+  { min: 640600, max: Infinity, rate: 37 },
 ];
 
 const BRACKETS_MFJ = [
-  { min: 0, max: 23850, rate: 10 },
-  { min: 23850, max: 96950, rate: 12 },
-  { min: 96950, max: 206700, rate: 22 },
-  { min: 206700, max: 394600, rate: 24 },
-  { min: 394600, max: 501050, rate: 32 },
-  { min: 501050, max: 751600, rate: 35 },
-  { min: 751600, max: Infinity, rate: 37 },
+  { min: 0, max: 24800, rate: 10 },
+  { min: 24800, max: 100800, rate: 12 },
+  { min: 100800, max: 211400, rate: 22 },
+  { min: 211400, max: 403550, rate: 24 },
+  { min: 403550, max: 512450, rate: 32 },
+  { min: 512450, max: 768700, rate: 35 },
+  { min: 768700, max: Infinity, rate: 37 },
 ];
 
-const STANDARD_DEDUCTION = { single: 15000, mfj: 30000 };
+const STANDARD_DEDUCTION = { single: 16100, mfj: 32200 };
 
 export function calculateTaxRates(grossIncome, filingStatus = 'single') {
   if (!grossIncome || grossIncome <= 0) {

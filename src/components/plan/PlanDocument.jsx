@@ -119,17 +119,24 @@ export default function PlanDocument({ planData, chartImages }) {
 
   const sumObj = (obj) =>
     Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+  const sumKeys = (obj, keys) =>
+    keys.reduce((s, k) => s + (Number(obj[k]) || 0), 0);
+
+  const DEBT_KEYS = ['mortgage', 'studentLoans', 'autoLoans', 'creditCards', 'otherDebt'];
+  const TAX_KEYS = ['federalIncomeTax', 'stateIncomeTax', 'localIncomeTax', 'realEstateTaxes', 'otherTaxes'];
 
   const monthlyIncome = sumObj(cf.incomeBreakdown);
   const monthlyGive = sumObj(cf.giveBreakdown);
-  const monthlyOwe = sumObj(cf.oweBreakdown);
+  const monthlyDebt = sumKeys(cf.oweBreakdown, DEBT_KEYS);
+  const annualTaxes = sumKeys(cf.oweBreakdown, TAX_KEYS);
+  const monthlyOwe = monthlyDebt + annualTaxes / 12;
   const monthlyGrow = sumObj(cf.growBreakdown);
   const monthlyLive = monthlyIncome - monthlyGive - monthlyOwe - monthlyGrow;
 
   const annualIncome = monthlyIncome * 12;
   const annualLive = monthlyLive * 12;
   const annualGive = monthlyGive * 12;
-  const annualOwe = monthlyOwe * 12;
+  const annualOwe = monthlyDebt * 12 + annualTaxes;
   const annualGrow = monthlyGrow * 12;
 
   const pct = (annual) =>

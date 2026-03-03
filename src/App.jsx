@@ -69,7 +69,7 @@ function getInitialState() {
       Cash: 0,
       'Business / Illiquid': 0,
     },
-    netWorthEntries: [{ type: 'asset', accountType: 'Taxable', balance: 0 }],
+    netWorthEntries: [{ type: 'asset', accountType: 'Taxable', balance: 0, name: '' }],
     taxLocation: {
       filingStatus: 'single',
       taxable: 0,

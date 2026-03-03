@@ -45,7 +45,7 @@ function parseVal(raw) {
   return Number(String(raw).replace(/[^0-9.-]/g, '')) || 0;
 }
 
-function MonthlyInput({ value, onChange, label, hint }) {
+function CurrencyInput({ value, onChange, label, hint, placeholder = '$0 /mo' }) {
   return (
     <div className="flex items-start gap-3 py-2">
       <div className="flex-1">
@@ -58,7 +58,7 @@ function MonthlyInput({ value, onChange, label, hint }) {
           inputMode="decimal"
           value={value || ''}
           onChange={(e) => onChange(parseVal(e.target.value))}
-          placeholder="$0 /mo"
+          placeholder={placeholder}
           className="w-full rounded-md border border-silver/50 px-2 py-1.5 text-right text-sm
                      focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
         />
@@ -108,17 +108,24 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
 
   const sumObj = (obj) =>
     Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+  const sumKeys = (obj, keys) =>
+    keys.reduce((s, k) => s + (Number(obj[k]) || 0), 0);
+
+  const DEBT_KEYS = ['mortgage', 'studentLoans', 'autoLoans', 'creditCards', 'otherDebt'];
+  const TAX_KEYS = ['federalIncomeTax', 'stateIncomeTax', 'localIncomeTax', 'realEstateTaxes', 'otherTaxes'];
 
   const monthlyIncome = sumObj(cf.incomeBreakdown);
   const monthlyGive = sumObj(cf.giveBreakdown);
-  const monthlyOwe = sumObj(cf.oweBreakdown);
+  const monthlyDebt = sumKeys(cf.oweBreakdown, DEBT_KEYS);
+  const annualTaxes = sumKeys(cf.oweBreakdown, TAX_KEYS);
+  const monthlyOwe = monthlyDebt + annualTaxes / 12;
   const monthlyGrow = sumObj(cf.growBreakdown);
   const monthlyLive = monthlyIncome - monthlyGive - monthlyOwe - monthlyGrow;
 
   const annualIncome = monthlyIncome * 12;
   const annualLive = monthlyLive * 12;
   const annualGive = monthlyGive * 12;
-  const annualOwe = monthlyOwe * 12;
+  const annualOwe = monthlyDebt * 12 + annualTaxes;
   const annualGrow = monthlyGrow * 12;
 
   const pct = (annual) =>
@@ -130,8 +137,8 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
         Cash Flow Summary &mdash; {cf.year}
       </h2>
       <p className="mb-2 text-xs text-gray-400">
-        Enter your estimated monthly amounts. Annual totals are calculated
-        automatically.
+        Enter monthly amounts for income, giving, debt, and savings. Tax
+        amounts are annual. Annual totals are calculated automatically.
       </p>
 
       <div className="mb-5 rounded-md border border-mw-blue/30 bg-mw-blue/5 px-4 py-3 text-sm text-mw-blue">
@@ -191,7 +198,7 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
         monthlyTotal={monthlyIncome}
       >
         {INCOME_CATEGORIES.map((cat) => (
-          <MonthlyInput
+          <CurrencyInput
             key={cat.key}
             label={cat.label}
             hint={cat.hint}
@@ -209,7 +216,7 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
         monthlyTotal={monthlyGive}
       >
         {GIVE_CATEGORIES.map((cat) => (
-          <MonthlyInput
+          <CurrencyInput
             key={cat.key}
             label={cat.label}
             value={cf.giveBreakdown[cat.key]}
@@ -227,20 +234,21 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
       >
         <p className="pb-1 pt-2 text-xs font-semibold text-gray-500">Debt Payments</p>
         {OWE_DEBT_CATEGORIES.map((cat) => (
-          <MonthlyInput
+          <CurrencyInput
             key={cat.key}
             label={cat.label}
             value={cf.oweBreakdown[cat.key]}
             onChange={(v) => updateSubCategory('oweBreakdown', cat.key, v)}
           />
         ))}
-        <p className="pb-1 pt-3 text-xs font-semibold text-gray-500">Tax Payments</p>
+        <p className="pb-1 pt-3 text-xs font-semibold text-gray-500">Tax Payments (Annual)</p>
         {OWE_TAX_CATEGORIES.map((cat) => (
-          <MonthlyInput
+          <CurrencyInput
             key={cat.key}
             label={cat.label}
             value={cf.oweBreakdown[cat.key]}
             onChange={(v) => updateSubCategory('oweBreakdown', cat.key, v)}
+            placeholder="$0 /yr"
           />
         ))}
       </Section>
@@ -253,7 +261,7 @@ export default function Step2CashFlow({ data, update, onBack, onNext }) {
         monthlyTotal={monthlyGrow}
       >
         {GROW_CATEGORIES.map((cat) => (
-          <MonthlyInput
+          <CurrencyInput
             key={cat.key}
             label={cat.label}
             value={cf.growBreakdown[cat.key]}

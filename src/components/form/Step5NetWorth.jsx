@@ -41,7 +41,7 @@ export default function Step5NetWorth({ data, update, onBack, onNext }) {
     if (entries.length >= MAX_ENTRIES) return;
     update('netWorthEntries', [
       ...entries,
-      { type: 'asset', accountType: 'Taxable', balance: 0 },
+      { type: 'asset', accountType: 'Taxable', balance: 0, name: '' },
     ]);
   }
 
@@ -112,6 +112,16 @@ export default function Step5NetWorth({ data, update, onBack, onNext }) {
               key={i}
               className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-end"
             >
+              <div className="w-full sm:flex-1">
+                <label className="input-label">Name</label>
+                <input
+                  type="text"
+                  value={entry.name || ''}
+                  onChange={(e) => updateEntry(i, 'name', e.target.value)}
+                  placeholder="e.g. Primary Residence"
+                  className="input-field"
+                />
+              </div>
               <div className="w-full sm:w-32">
                 <label className="input-label">Type</label>
                 <select
