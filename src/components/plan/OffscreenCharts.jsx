@@ -9,8 +9,6 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  LineChart,
-  Line,
 } from 'recharts';
 
 const CF_COLORS = ['#1F4F82', '#2E7D32', '#C62828', '#D97706'];
@@ -22,27 +20,23 @@ const ALLOC_COLORS = [
 export default function OffscreenCharts({ planData, onChartsReady }) {
   const donutRef = useRef(null);
   const barsRef = useRef(null);
-  const lineRef = useRef(null);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
       try {
-        const [donut, bars, line] = await Promise.all([
+        const [donut, bars] = await Promise.all([
           capture(donutRef.current),
           capture(barsRef.current),
-          capture(lineRef.current),
         ]);
         onChartsReady({
           cashFlowChart: donut,
           allocationChart: bars,
-          netWorthChart: line,
         });
       } catch (err) {
         console.error('Chart capture failed:', err);
         onChartsReady({
           cashFlowChart: null,
           allocationChart: null,
-          netWorthChart: null,
         });
       }
     }, 600);
@@ -61,36 +55,32 @@ export default function OffscreenCharts({ planData, onChartsReady }) {
     return canvas.toDataURL('image/png');
   }
 
-  // --- Cash Flow donut: use last year with income > 0 ---
+  // --- Cash Flow donut: compute from monthly sub-categories ---
   const cf = planData.cashFlow;
-  let pyIdx = 3;
-  for (let i = 3; i >= 0; i--) {
-    if (cf.income[i] > 0) {
-      pyIdx = i;
-      break;
-    }
-  }
-  const income = cf.income[pyIdx] || 1;
-  const donutData = [
-    { name: 'Live', value: cf.live[pyIdx] || 0 },
-    { name: 'Give', value: cf.give[pyIdx] || 0 },
-    { name: 'Owe', value: cf.owe[pyIdx] || 0 },
-    { name: 'Grow', value: cf.grow[pyIdx] || 0 },
+  const sumObj = (obj) =>
+    Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+
+  const monthlyIncome = sumObj(cf.incomeBreakdown);
+  const monthlyGive = sumObj(cf.giveBreakdown);
+  const monthlyOwe = sumObj(cf.oweBreakdown);
+  const monthlyGrow = sumObj(cf.growBreakdown);
+  const monthlyLive = monthlyIncome - monthlyGive - monthlyOwe - monthlyGrow;
+
+  let donutData = [
+    { name: 'Live', value: Math.max(0, monthlyLive * 12) },
+    { name: 'Give', value: monthlyGive * 12 },
+    { name: 'Owe', value: monthlyOwe * 12 },
+    { name: 'Grow', value: monthlyGrow * 12 },
   ].filter((d) => d.value > 0);
 
   if (donutData.length === 0) {
-    donutData.push({ name: 'No Data', value: 1 });
+    donutData = [{ name: 'No Data', value: 1 }];
   }
 
   // --- Asset Allocation bars ---
   const aaEntries = Object.entries(planData.assetAllocation)
     .filter(([, v]) => v > 0)
     .map(([key, value]) => ({ name: key, value }));
-
-  // --- Net Worth line ---
-  const nwData = planData.netWorth
-    .filter((p) => p.date || p.value)
-    .map((p) => ({ name: p.date || '', value: p.value || 0 }));
 
   return (
     <div
@@ -156,34 +146,6 @@ export default function OffscreenCharts({ planData, onChartsReady }) {
             ))}
           </Bar>
         </BarChart>
-      </div>
-
-      {/* Net Worth Line Chart */}
-      <div ref={lineRef} style={{ width: 400, height: 200, background: '#fff' }}>
-        <LineChart
-          width={400}
-          height={200}
-          data={nwData}
-          margin={{ top: 10, right: 20, left: 30, bottom: 10 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" tick={{ fontSize: 9 }} />
-          <YAxis
-            tickFormatter={(v) =>
-              v >= 1000000
-                ? `$${(v / 1000000).toFixed(1)}M`
-                : `$${(v / 1000).toFixed(0)}k`
-            }
-            tick={{ fontSize: 9 }}
-          />
-          <Line
-            type="monotone"
-            dataKey="value"
-            stroke="#0F2742"
-            strokeWidth={2}
-            dot={{ fill: '#1F4F82', r: 3 }}
-          />
-        </LineChart>
       </div>
     </div>
   );

@@ -8,12 +8,9 @@ import Step3Goals from './components/form/Step3Goals';
 import Step4AssetAllocation from './components/form/Step4AssetAllocation';
 import Step5NetWorth from './components/form/Step5NetWorth';
 import Step6TaxLocation from './components/form/Step6TaxLocation';
-import Step7ActionItems from './components/form/Step7ActionItems';
-import PlanViewer from './components/plan/PlanViewer';
+import ThankYou from './components/ThankYou';
 
-const TOTAL_STEPS = 7;
-
-const y = new Date().getFullYear();
+const TOTAL_STEPS = 6;
 
 function getInitialState() {
   return {
@@ -25,25 +22,38 @@ function getInitialState() {
     }),
     values: ['', '', '', '', ''],
     cashFlow: {
-      years: [String(y - 3), String(y - 2), String(y - 1), `${y} (Planned)`],
-      income: [0, 0, 0, 0],
-      live: [0, 0, 0, 0],
-      give: [0, 0, 0, 0],
-      owe: [0, 0, 0, 0],
-      grow: [0, 0, 0, 0],
+      year: new Date().getFullYear(),
+      incomeBreakdown: {
+        employment: 0,
+        selfEmployment: 0,
+        investment: 0,
+        realEstate: 0,
+        retirement: 0,
+        government: 0,
+        otherIncome: 0,
+      },
+      giveBreakdown: {
+        giftsToFamily: 0,
+        charitableContributions: 0,
+      },
       oweBreakdown: {
-        mortgage: [0, 0, 0, 0],
-        studentLoans: [0, 0, 0, 0],
-        autoLoans: [0, 0, 0, 0],
-        creditCards: [0, 0, 0, 0],
-        otherDebt: [0, 0, 0, 0],
+        mortgage: 0,
+        studentLoans: 0,
+        autoLoans: 0,
+        creditCards: 0,
+        otherDebt: 0,
+        federalIncomeTax: 0,
+        stateIncomeTax: 0,
+        localIncomeTax: 0,
+        realEstateTaxes: 0,
+        otherTaxes: 0,
       },
       growBreakdown: {
-        retirement401k: [0, 0, 0, 0],
-        rothIRA: [0, 0, 0, 0],
-        brokerage: [0, 0, 0, 0],
-        savings529: [0, 0, 0, 0],
-        otherSavings: [0, 0, 0, 0],
+        retirement401k: 0,
+        rothIRA: 0,
+        brokerage: 0,
+        savings529: 0,
+        cashSavings: 0,
       },
     },
     goals: [{ description: '', status: 'On Track' }],
@@ -59,17 +69,13 @@ function getInitialState() {
       Cash: 0,
       'Business / Illiquid': 0,
     },
-    netWorth: [
-      { date: '', value: 0 },
-      { date: '', value: 0 },
-      { date: '', value: 0 },
-      { date: '', value: 0 },
-    ],
+    netWorthEntries: [{ type: 'asset', accountType: 'Taxable', balance: 0 }],
     taxLocation: {
+      filingStatus: 'single',
       taxable: 0,
       taxDeferred: 0,
       taxFree: 0,
-      marginalRate: 24,
+      marginalRate: 0,
       effectiveRate: 0,
     },
     actionItemsNow: [''],
@@ -83,7 +89,7 @@ export default function App() {
     const saved = loadFromStorage();
     return saved || getInitialState();
   });
-  const [showPlan, setShowPlan] = useState(false);
+  const [showThankYou, setShowThankYou] = useState(false);
   const [hasSavedData] = useState(() => !!loadFromStorage());
 
   useEffect(() => {
@@ -94,22 +100,22 @@ export default function App() {
     setPlanData((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleGenerate = () => {
+  const handleSubmit = () => {
     sendPlanEmail(planData).catch((err) => {
       console.error('EmailJS send failed:', err);
     });
-    setShowPlan(true);
+    setShowThankYou(true);
   };
 
   const handleStartOver = () => {
     clearStorage();
     setPlanData(getInitialState());
-    setShowPlan(false);
+    setShowThankYou(false);
     setStep(1);
   };
 
-  if (showPlan) {
-    return <PlanViewer planData={planData} onStartOver={handleStartOver} />;
+  if (showThankYou) {
+    return <ThankYou onStartOver={handleStartOver} />;
   }
 
   const stepProps = { data: planData, update };
@@ -119,10 +125,10 @@ export default function App() {
       <div className="mx-auto max-w-3xl px-4 pb-16 pt-8">
         <header className="mb-8 text-center">
           <h1 className="font-display text-3xl font-bold text-navy">
-            EVOKE&reg; Vision
+            Modern Wealth
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            One Page Financial Plan Generator
+            One Page Financial Plan
           </p>
         </header>
 
@@ -168,14 +174,7 @@ export default function App() {
             <Step6TaxLocation
               {...stepProps}
               onBack={() => setStep(5)}
-              onNext={() => setStep(7)}
-            />
-          )}
-          {step === 7 && (
-            <Step7ActionItems
-              {...stepProps}
-              onBack={() => setStep(6)}
-              onGenerate={handleGenerate}
+              onSubmit={handleSubmit}
             />
           )}
         </div>

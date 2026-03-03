@@ -1,6 +1,7 @@
 import emailjs from '@emailjs/browser';
 import { SERVICE_ID, TEMPLATE_ID, PUBLIC_KEY } from '../config/emailjs';
 import { formatCurrency } from './formatters';
+import { calculateTaxRates } from './taxCalculator';
 
 export function sendPlanEmail(planData) {
   if (!SERVICE_ID || !TEMPLATE_ID || !PUBLIC_KEY) {
@@ -9,39 +10,75 @@ export function sendPlanEmail(planData) {
   }
 
   const cf = planData.cashFlow;
-  const lastIdx = cf.income.length - 1;
-  const income = cf.income[lastIdx] || 0;
 
-  const pctOf = (arr) => {
-    const val = arr[lastIdx] || 0;
-    return income > 0 ? ((val / income) * 100).toFixed(1) + '%' : '0%';
-  };
+  const sumObj = (obj) =>
+    Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+
+  const monthlyIncome = sumObj(cf.incomeBreakdown);
+  const monthlyGive = sumObj(cf.giveBreakdown);
+  const monthlyOwe = sumObj(cf.oweBreakdown);
+  const monthlyGrow = sumObj(cf.growBreakdown);
+  const monthlyLive = monthlyIncome - monthlyGive - monthlyOwe - monthlyGrow;
+
+  const grossIncome = monthlyIncome * 12;
+
+  const entries = planData.netWorthEntries || [];
+  const totalAssets = entries
+    .filter((e) => e.type === 'asset')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+  const totalLiabilities = entries
+    .filter((e) => e.type === 'liability')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+
+  const taxable = entries
+    .filter((e) => e.type === 'asset' && e.accountType === 'Taxable')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+  const taxDeferred = entries
+    .filter((e) => e.type === 'asset' && e.accountType === 'Tax-Deferred')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+  const taxFree = entries
+    .filter((e) => e.type === 'asset' && e.accountType === 'Tax-Free')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+
+  const { marginalRate, effectiveRate } = calculateTaxRates(
+    grossIncome,
+    planData.taxLocation.filingStatus
+  );
 
   const templateParams = {
+    to_email: 'alan@modernwealthllc.com',
     client_name: planData.clientName,
     date: planData.date,
     values: planData.values.filter(Boolean).join(', '),
-    total_income_planned: formatCurrency(income),
-    live_pct: pctOf(cf.live),
-    give_pct: pctOf(cf.give),
-    owe_pct: pctOf(cf.owe),
-    grow_pct: pctOf(cf.grow),
+    gross_income: formatCurrency(grossIncome),
+    live: formatCurrency(monthlyLive * 12),
+    give: formatCurrency(monthlyGive * 12),
+    owe: formatCurrency(monthlyOwe * 12),
+    grow: formatCurrency(monthlyGrow * 12),
     goals: planData.goals
       .filter((g) => g.description)
       .map((g) => `${g.description} — ${g.status}`)
       .join('\n'),
-    action_items_now: planData.actionItemsNow.filter(Boolean).join('\n'),
-    action_items_future: planData.actionItemsFuture.filter(Boolean).join('\n'),
-    net_worth_latest: formatCurrency(
-      planData.netWorth.length > 0
-        ? planData.netWorth[planData.netWorth.length - 1].value
-        : 0
-    ),
-    taxable: formatCurrency(planData.taxLocation.taxable),
-    tax_deferred: formatCurrency(planData.taxLocation.taxDeferred),
-    tax_free: formatCurrency(planData.taxLocation.taxFree),
-    marginal_rate: planData.taxLocation.marginalRate,
-    effective_rate: planData.taxLocation.effectiveRate,
+    total_assets: formatCurrency(totalAssets),
+    total_liabilities: formatCurrency(totalLiabilities),
+    current_net_worth: formatCurrency(totalAssets - totalLiabilities),
+    net_worth_detail: entries
+      .filter((e) => Number(e.balance) > 0)
+      .map((e) => `${e.type} - ${e.accountType}: ${formatCurrency(e.balance)}`)
+      .join('\n'),
+    filing_status:
+      planData.taxLocation.filingStatus === 'mfj'
+        ? 'Married Filing Jointly'
+        : 'Single',
+    taxable: formatCurrency(taxable),
+    tax_deferred: formatCurrency(taxDeferred),
+    tax_free: formatCurrency(taxFree),
+    marginal_rate: marginalRate,
+    effective_rate: effectiveRate,
+    asset_allocation: Object.entries(planData.assetAllocation)
+      .filter(([, v]) => v > 0)
+      .map(([k, v]) => `${k}: ${v}%`)
+      .join(', '),
   };
 
   return emailjs.send(SERVICE_ID, TEMPLATE_ID, templateParams, PUBLIC_KEY);

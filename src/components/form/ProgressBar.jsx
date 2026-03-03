@@ -5,7 +5,6 @@ const STEP_LABELS = [
   'Allocation',
   'Net Worth',
   'Tax',
-  'Actions',
 ];
 
 export default function ProgressBar({ current, total }) {

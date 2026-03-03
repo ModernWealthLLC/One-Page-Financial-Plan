@@ -32,7 +32,7 @@ export default function Step1Values({ data, update, hasSavedData, onNext }) {
             type="text"
             value={data.clientName}
             onChange={(e) => update('clientName', e.target.value)}
-            placeholder="e.g. The Smith Family"
+            placeholder="e.g. The Smith Family or Jack and Jill Smith"
             className="input-field"
           />
         </div>

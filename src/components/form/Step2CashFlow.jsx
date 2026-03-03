@@ -1,15 +1,23 @@
 import { useState } from 'react';
 import NavButtons from './NavButtons';
+import { formatCurrency } from '../../utils/formatters';
 
-const MAIN_ROWS = [
-  { key: 'income', label: 'Gross Income', bold: true },
-  { key: 'live', label: 'Live' },
-  { key: 'give', label: 'Give' },
-  { key: 'owe', label: 'Owe' },
-  { key: 'grow', label: 'Grow' },
+const INCOME_CATEGORIES = [
+  { key: 'employment', label: 'Employment Income', hint: 'Salary, bonus, commission, etc.' },
+  { key: 'selfEmployment', label: 'Self-Employment Income', hint: 'Business owner income, contractor income, side hustle, etc.' },
+  { key: 'investment', label: 'Investment Income', hint: 'Dividends, capital gains, interest, etc.' },
+  { key: 'realEstate', label: 'Real Estate Income', hint: 'Rental property income, short-term rental (Airbnb), etc.' },
+  { key: 'retirement', label: 'Retirement Income', hint: 'Pension, IRA withdrawals, annuity payments, etc.' },
+  { key: 'government', label: 'Government Benefits', hint: 'Social Security, Veterans benefits, etc.' },
+  { key: 'otherIncome', label: 'Other Income', hint: 'Alimony, child support, trust distributions, etc.' },
 ];
 
-const OWE_BREAKDOWN = [
+const GIVE_CATEGORIES = [
+  { key: 'giftsToFamily', label: 'Monthly Gifts to Family and Friends' },
+  { key: 'charitableContributions', label: 'Monthly Charitable Contributions' },
+];
+
+const OWE_DEBT_CATEGORIES = [
   { key: 'mortgage', label: 'Mortgage' },
   { key: 'studentLoans', label: 'Student Loans' },
   { key: 'autoLoans', label: 'Auto Loans' },
@@ -17,198 +25,242 @@ const OWE_BREAKDOWN = [
   { key: 'otherDebt', label: 'Other Debt' },
 ];
 
-const GROW_BREAKDOWN = [
+const OWE_TAX_CATEGORIES = [
+  { key: 'federalIncomeTax', label: 'Federal Income Tax' },
+  { key: 'stateIncomeTax', label: 'State Income Tax' },
+  { key: 'localIncomeTax', label: 'Local Income Tax' },
+  { key: 'realEstateTaxes', label: 'Real Estate Taxes' },
+  { key: 'otherTaxes', label: 'Other Taxes' },
+];
+
+const GROW_CATEGORIES = [
   { key: 'retirement401k', label: '401(k)/403(b)' },
   { key: 'rothIRA', label: 'Roth IRA' },
   { key: 'brokerage', label: 'Brokerage' },
   { key: 'savings529', label: '529 Plans' },
-  { key: 'otherSavings', label: 'Other Savings' },
+  { key: 'cashSavings', label: 'Cash Savings' },
 ];
 
 function parseVal(raw) {
   return Number(String(raw).replace(/[^0-9.-]/g, '')) || 0;
 }
 
-function pct(amount, income) {
-  if (!income) return '—';
-  return Math.round((amount / income) * 100) + '%';
+function MonthlyInput({ value, onChange, label, hint }) {
+  return (
+    <div className="flex items-start gap-3 py-2">
+      <div className="flex-1">
+        <label className="text-sm font-medium text-gray-700">{label}</label>
+        {hint && <p className="text-xs text-gray-400">{hint}</p>}
+      </div>
+      <div className="w-36">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={value || ''}
+          onChange={(e) => onChange(parseVal(e.target.value))}
+          placeholder="$0 /mo"
+          className="w-full rounded-md border border-silver/50 px-2 py-1.5 text-right text-sm
+                     focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+        />
+      </div>
+    </div>
+  );
 }
 
-function CurrencyCell({ value, onChange }) {
+function Section({ title, open, onToggle, children, monthlyTotal }) {
   return (
-    <input
-      type="text"
-      inputMode="decimal"
-      value={value || ''}
-      onChange={(e) => onChange(parseVal(e.target.value))}
-      placeholder="0"
-      className="w-full rounded border border-silver/50 px-2 py-1.5 text-right text-sm
-                 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
-    />
+    <div className="mt-4 rounded-lg border border-gray-200 bg-white">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center justify-between px-4 py-3 text-left"
+      >
+        <span className="text-sm font-bold text-navy">{title}</span>
+        <div className="flex items-center gap-3">
+          {monthlyTotal > 0 && (
+            <span className="text-xs text-gray-400">
+              {formatCurrency(monthlyTotal)}/mo
+            </span>
+          )}
+          <span className="text-xs text-gray-400">{open ? '\u25BC' : '\u25B6'}</span>
+        </div>
+      </button>
+      {open && <div className="border-t border-gray-100 px-4 pb-3">{children}</div>}
+    </div>
   );
 }
 
 export default function Step2CashFlow({ data, update, onBack, onNext }) {
-  const [oweOpen, setOweOpen] = useState(false);
-  const [growOpen, setGrowOpen] = useState(false);
+  const [incomeOpen, setIncomeOpen] = useState(true);
+  const [giveOpen, setGiveOpen] = useState(true);
+  const [oweOpen, setOweOpen] = useState(true);
+  const [growOpen, setGrowOpen] = useState(true);
+
   const cf = data.cashFlow;
 
-  function updateField(field, colIdx, val) {
-    const updated = { ...cf, [field]: [...cf[field]] };
-    updated[field][colIdx] = val;
-    update('cashFlow', updated);
-  }
-
-  function updateYearLabel(colIdx, label) {
-    const updated = { ...cf, years: [...cf.years] };
-    updated.years[colIdx] = label;
-    update('cashFlow', updated);
-  }
-
-  function updateBreakdown(section, key, colIdx, val) {
+  function updateSubCategory(section, key, val) {
     const updated = {
       ...cf,
-      [section]: { ...cf[section], [key]: [...cf[section][key]] },
+      [section]: { ...cf[section], [key]: val },
     };
-    updated[section][key][colIdx] = val;
     update('cashFlow', updated);
   }
 
-  // Check if Live+Give+Owe+Grow deviates from Income
-  const warnings = [];
-  for (let i = 0; i < 4; i++) {
-    const inc = cf.income[i];
-    if (inc > 0) {
-      const sum = cf.live[i] + cf.give[i] + cf.owe[i] + cf.grow[i];
-      const diff = Math.abs(sum - inc);
-      if (diff / inc > 0.05) {
-        warnings.push(`${cf.years[i]}: categories differ from income by ${Math.round((diff / inc) * 100)}%`);
-      }
-    }
-  }
+  const sumObj = (obj) =>
+    Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+
+  const monthlyIncome = sumObj(cf.incomeBreakdown);
+  const monthlyGive = sumObj(cf.giveBreakdown);
+  const monthlyOwe = sumObj(cf.oweBreakdown);
+  const monthlyGrow = sumObj(cf.growBreakdown);
+  const monthlyLive = monthlyIncome - monthlyGive - monthlyOwe - monthlyGrow;
+
+  const annualIncome = monthlyIncome * 12;
+  const annualLive = monthlyLive * 12;
+  const annualGive = monthlyGive * 12;
+  const annualOwe = monthlyOwe * 12;
+  const annualGrow = monthlyGrow * 12;
+
+  const pct = (annual) =>
+    annualIncome > 0 ? Math.round((annual / annualIncome) * 100) + '%' : '—';
 
   return (
     <div>
-      <h2 className="mb-4 font-display text-xl font-bold text-navy">
-        Cash Flow Summary
+      <h2 className="mb-1 font-display text-xl font-bold text-navy">
+        Cash Flow Summary &mdash; {cf.year}
       </h2>
-      <p className="mb-4 text-xs text-gray-400">
-        Enter dollar amounts for each year. Percentages are calculated automatically.
+      <p className="mb-2 text-xs text-gray-400">
+        Enter your estimated monthly amounts. Annual totals are calculated
+        automatically.
       </p>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b-2 border-navy">
-              <th className="w-28 py-2 pr-2 text-left text-xs font-semibold text-navy">
-                Category
-              </th>
-              {[0, 1, 2, 3].map((i) => (
-                <th key={i} className="px-1 py-2 text-center">
-                  <input
-                    type="text"
-                    value={cf.years[i]}
-                    onChange={(e) => updateYearLabel(i, e.target.value)}
-                    placeholder={`Year ${i + 1}`}
-                    className="w-full border-b border-silver/50 bg-transparent text-center text-xs font-semibold
-                               text-navy focus:border-navy focus:outline-none"
-                  />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {MAIN_ROWS.map((row) => (
-              <tr key={row.key} className="border-b border-gray-100">
-                <td className={`py-2 pr-2 text-xs ${row.bold ? 'font-bold text-navy' : 'font-medium text-gray-600'}`}>
-                  {row.label}
-                </td>
-                {[0, 1, 2, 3].map((i) => (
-                  <td key={i} className="px-1 py-1">
-                    <CurrencyCell
-                      value={cf[row.key][i]}
-                      onChange={(v) => updateField(row.key, i, v)}
-                    />
-                    {row.key !== 'income' && (
-                      <div className="mt-0.5 text-right text-[10px] text-gray-400">
-                        {pct(cf[row.key][i], cf.income[i])}
-                      </div>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="mb-5 rounded-md border border-mw-blue/30 bg-mw-blue/5 px-4 py-3 text-sm text-mw-blue">
+        Estimates are fine &mdash; you don&rsquo;t need to be absolutely
+        precise.
       </div>
 
-      {warnings.length > 0 && (
-        <div className="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          {warnings.map((w, i) => (
-            <p key={i}>{w}</p>
-          ))}
+      {/* Summary Boxes */}
+      <div className="grid grid-cols-5 gap-2">
+        <div className="rounded-lg border border-gray-200 bg-navy p-2 text-center">
+          <p className="text-[10px] font-semibold uppercase text-white/70">
+            Gross Income
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-white">
+            {formatCurrency(annualIncome)}
+          </p>
         </div>
-      )}
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-2 text-center">
+          <p className="text-[10px] font-semibold uppercase text-gray-500">Live</p>
+          <p className={`mt-0.5 text-sm font-bold ${annualLive < 0 ? 'text-red-600' : 'text-navy'}`}>
+            {formatCurrency(annualLive)}
+          </p>
+          <p className="text-[9px] text-gray-400">{pct(annualLive)}</p>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-2 text-center">
+          <p className="text-[10px] font-semibold uppercase text-gray-500">Give</p>
+          <p className="mt-0.5 text-sm font-bold text-navy">
+            {formatCurrency(annualGive)}
+          </p>
+          <p className="text-[9px] text-gray-400">{pct(annualGive)}</p>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-2 text-center">
+          <p className="text-[10px] font-semibold uppercase text-gray-500">Owe</p>
+          <p className="mt-0.5 text-sm font-bold text-navy">
+            {formatCurrency(annualOwe)}
+          </p>
+          <p className="text-[9px] text-gray-400">{pct(annualOwe)}</p>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-2 text-center">
+          <p className="text-[10px] font-semibold uppercase text-gray-500">Grow</p>
+          <p className="mt-0.5 text-sm font-bold text-navy">
+            {formatCurrency(annualGrow)}
+          </p>
+          <p className="text-[9px] text-gray-400">{pct(annualGrow)}</p>
+        </div>
+      </div>
+      <p className="mt-1 text-center text-[9px] text-gray-400">
+        Live is automatically calculated: Gross Income &minus; Give &minus; Owe
+        &minus; Grow
+      </p>
 
-      {/* Owe Breakdown */}
-      <button
-        type="button"
-        onClick={() => setOweOpen(!oweOpen)}
-        className="mt-4 flex items-center gap-1 text-xs font-semibold text-mw-blue hover:underline"
+      {/* Income Section */}
+      <Section
+        title="Gross Income"
+        open={incomeOpen}
+        onToggle={() => setIncomeOpen(!incomeOpen)}
+        monthlyTotal={monthlyIncome}
       >
-        {oweOpen ? '\u25BC' : '\u25B6'} Owe Breakdown (optional)
-      </button>
-      {oweOpen && (
-        <div className="ml-4 mt-2 overflow-x-auto">
-          <table className="w-full text-sm">
-            <tbody>
-              {OWE_BREAKDOWN.map((row) => (
-                <tr key={row.key} className="border-b border-gray-50">
-                  <td className="w-28 py-1 pr-2 text-xs text-gray-400">{row.label}</td>
-                  {[0, 1, 2, 3].map((i) => (
-                    <td key={i} className="px-1 py-1">
-                      <CurrencyCell
-                        value={cf.oweBreakdown?.[row.key]?.[i] || 0}
-                        onChange={(v) => updateBreakdown('oweBreakdown', row.key, i, v)}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {INCOME_CATEGORIES.map((cat) => (
+          <MonthlyInput
+            key={cat.key}
+            label={cat.label}
+            hint={cat.hint}
+            value={cf.incomeBreakdown[cat.key]}
+            onChange={(v) => updateSubCategory('incomeBreakdown', cat.key, v)}
+          />
+        ))}
+      </Section>
 
-      {/* Grow Breakdown */}
-      <button
-        type="button"
-        onClick={() => setGrowOpen(!growOpen)}
-        className="mt-4 flex items-center gap-1 text-xs font-semibold text-mw-blue hover:underline"
+      {/* Give Section */}
+      <Section
+        title="Give"
+        open={giveOpen}
+        onToggle={() => setGiveOpen(!giveOpen)}
+        monthlyTotal={monthlyGive}
       >
-        {growOpen ? '\u25BC' : '\u25B6'} Grow Breakdown (optional)
-      </button>
-      {growOpen && (
-        <div className="ml-4 mt-2 overflow-x-auto">
-          <table className="w-full text-sm">
-            <tbody>
-              {GROW_BREAKDOWN.map((row) => (
-                <tr key={row.key} className="border-b border-gray-50">
-                  <td className="w-28 py-1 pr-2 text-xs text-gray-400">{row.label}</td>
-                  {[0, 1, 2, 3].map((i) => (
-                    <td key={i} className="px-1 py-1">
-                      <CurrencyCell
-                        value={cf.growBreakdown?.[row.key]?.[i] || 0}
-                        onChange={(v) => updateBreakdown('growBreakdown', row.key, i, v)}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {GIVE_CATEGORIES.map((cat) => (
+          <MonthlyInput
+            key={cat.key}
+            label={cat.label}
+            value={cf.giveBreakdown[cat.key]}
+            onChange={(v) => updateSubCategory('giveBreakdown', cat.key, v)}
+          />
+        ))}
+      </Section>
+
+      {/* Owe Section */}
+      <Section
+        title="Owe"
+        open={oweOpen}
+        onToggle={() => setOweOpen(!oweOpen)}
+        monthlyTotal={monthlyOwe}
+      >
+        <p className="pb-1 pt-2 text-xs font-semibold text-gray-500">Debt Payments</p>
+        {OWE_DEBT_CATEGORIES.map((cat) => (
+          <MonthlyInput
+            key={cat.key}
+            label={cat.label}
+            value={cf.oweBreakdown[cat.key]}
+            onChange={(v) => updateSubCategory('oweBreakdown', cat.key, v)}
+          />
+        ))}
+        <p className="pb-1 pt-3 text-xs font-semibold text-gray-500">Tax Payments</p>
+        {OWE_TAX_CATEGORIES.map((cat) => (
+          <MonthlyInput
+            key={cat.key}
+            label={cat.label}
+            value={cf.oweBreakdown[cat.key]}
+            onChange={(v) => updateSubCategory('oweBreakdown', cat.key, v)}
+          />
+        ))}
+      </Section>
+
+      {/* Grow Section */}
+      <Section
+        title="Grow"
+        open={growOpen}
+        onToggle={() => setGrowOpen(!growOpen)}
+        monthlyTotal={monthlyGrow}
+      >
+        {GROW_CATEGORIES.map((cat) => (
+          <MonthlyInput
+            key={cat.key}
+            label={cat.label}
+            value={cf.growBreakdown[cat.key]}
+            onChange={(v) => updateSubCategory('growBreakdown', cat.key, v)}
+          />
+        ))}
+      </Section>
 
       <NavButtons onBack={onBack} onNext={onNext} />
     </div>

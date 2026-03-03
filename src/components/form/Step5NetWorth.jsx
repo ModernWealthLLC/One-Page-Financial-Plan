@@ -1,85 +1,176 @@
 import NavButtons from './NavButtons';
+import { formatCurrency } from '../../utils/formatters';
 
-const MAX_ROWS = 20;
+const MAX_ENTRIES = 30;
+
+const ASSET_ACCOUNT_TYPES = ['Taxable', 'Tax-Deferred', 'Tax-Free'];
+const LIABILITY_ACCOUNT_TYPES = [
+  'Mortgage',
+  'Auto Loan',
+  'Student Loan',
+  'Credit Card',
+  'Other',
+];
 
 function parseVal(raw) {
   return Number(String(raw).replace(/[^0-9.-]/g, '')) || 0;
 }
 
 export default function Step5NetWorth({ data, update, onBack, onNext }) {
-  const netWorth = data.netWorth;
+  const entries = data.netWorthEntries;
 
-  function updateRow(index, field, value) {
-    const updated = netWorth.map((row, i) =>
-      i === index
-        ? { ...row, [field]: field === 'value' ? parseVal(value) : value }
-        : row
+  function updateEntry(index, field, value) {
+    const updated = entries.map((entry, i) => {
+      if (i !== index) return entry;
+      const newEntry = {
+        ...entry,
+        [field]: field === 'balance' ? parseVal(value) : value,
+      };
+      if (field === 'type') {
+        newEntry.accountType =
+          value === 'asset'
+            ? ASSET_ACCOUNT_TYPES[0]
+            : LIABILITY_ACCOUNT_TYPES[0];
+      }
+      return newEntry;
+    });
+    update('netWorthEntries', updated);
+  }
+
+  function addEntry() {
+    if (entries.length >= MAX_ENTRIES) return;
+    update('netWorthEntries', [
+      ...entries,
+      { type: 'asset', accountType: 'Taxable', balance: 0 },
+    ]);
+  }
+
+  function removeEntry(index) {
+    if (entries.length <= 1) return;
+    update(
+      'netWorthEntries',
+      entries.filter((_, i) => i !== index)
     );
-    update('netWorth', updated);
   }
 
-  function addRow() {
-    if (netWorth.length >= MAX_ROWS) return;
-    update('netWorth', [...netWorth, { date: '', value: 0 }]);
-  }
-
-  function removeRow(index) {
-    if (netWorth.length <= 1) return;
-    update('netWorth', netWorth.filter((_, i) => i !== index));
-  }
+  const totalAssets = entries
+    .filter((e) => e.type === 'asset')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+  const totalLiabilities = entries
+    .filter((e) => e.type === 'liability')
+    .reduce((s, e) => s + (Number(e.balance) || 0), 0);
+  const currentNetWorth = totalAssets - totalLiabilities;
 
   return (
     <div>
       <h2 className="mb-2 font-display text-xl font-bold text-navy">
-        Net Worth History
+        Current Net Worth
       </h2>
-      <p className="mb-1 text-xs text-gray-400">
-        Enter historical net worth data points. These generate a line chart on
-        your plan.
-      </p>
-      <p className="mb-5 text-[10px] italic text-gray-400">
-        Source: your financial planning software (e.g., eMoney, RightCapital)
+      <p className="mb-5 text-xs text-gray-400">
+        Add your assets and liabilities to calculate your current net worth.
       </p>
 
-      <div className="space-y-2">
-        {netWorth.map((row, i) => (
-          <div key={i} className="flex items-center gap-3">
-            <span className="w-6 text-xs text-gray-400">{i + 1}.</span>
-            <input
-              type="text"
-              value={row.date}
-              onChange={(e) => updateRow(i, 'date', e.target.value)}
-              placeholder="e.g. Dec 2022"
-              className="input-field w-36"
-            />
-            <input
-              type="text"
-              inputMode="decimal"
-              value={row.value || ''}
-              onChange={(e) => updateRow(i, 'value', e.target.value)}
-              placeholder="$0"
-              className="input-field flex-1 text-right"
-            />
-            {netWorth.length > 1 && (
-              <button
-                type="button"
-                onClick={() => removeRow(i)}
-                className="text-xs font-semibold text-red-500 hover:text-red-700"
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        ))}
+      {/* Summary */}
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-3 text-center">
+          <p className="text-xs font-semibold uppercase text-gray-500">
+            Total Assets
+          </p>
+          <p className="mt-1 text-lg font-bold text-green-700">
+            {formatCurrency(totalAssets)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-3 text-center">
+          <p className="text-xs font-semibold uppercase text-gray-500">
+            Total Liabilities
+          </p>
+          <p className="mt-1 text-lg font-bold text-red-600">
+            {formatCurrency(totalLiabilities)}
+          </p>
+        </div>
+        <div className="rounded-lg border border-gray-200 bg-mw-bg p-3 text-center">
+          <p className="text-xs font-semibold uppercase text-gray-500">
+            Current Net Worth
+          </p>
+          <p
+            className={`mt-1 text-lg font-bold ${currentNetWorth >= 0 ? 'text-navy' : 'text-red-600'}`}
+          >
+            {formatCurrency(currentNetWorth)}
+          </p>
+        </div>
       </div>
 
-      {netWorth.length < MAX_ROWS && (
+      {/* Entry Rows */}
+      <div className="space-y-3">
+        {entries.map((entry, i) => {
+          const accountTypes =
+            entry.type === 'asset'
+              ? ASSET_ACCOUNT_TYPES
+              : LIABILITY_ACCOUNT_TYPES;
+          return (
+            <div
+              key={i}
+              className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-end"
+            >
+              <div className="w-full sm:w-32">
+                <label className="input-label">Type</label>
+                <select
+                  value={entry.type}
+                  onChange={(e) => updateEntry(i, 'type', e.target.value)}
+                  className="input-field"
+                >
+                  <option value="asset">Asset</option>
+                  <option value="liability">Liability</option>
+                </select>
+              </div>
+              <div className="w-full sm:w-40">
+                <label className="input-label">Account Type</label>
+                <select
+                  value={entry.accountType}
+                  onChange={(e) =>
+                    updateEntry(i, 'accountType', e.target.value)
+                  }
+                  className="input-field"
+                >
+                  {accountTypes.map((at) => (
+                    <option key={at} value={at}>
+                      {at}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex-1">
+                <label className="input-label">Current Balance</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={entry.balance || ''}
+                  onChange={(e) => updateEntry(i, 'balance', e.target.value)}
+                  placeholder="$0"
+                  className="input-field text-right"
+                />
+              </div>
+              {entries.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeEntry(i)}
+                  className="self-end pb-2 text-xs font-semibold text-red-500 hover:text-red-700 sm:pb-0"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {entries.length < MAX_ENTRIES && (
         <button
           type="button"
-          onClick={addRow}
+          onClick={addEntry}
           className="mt-3 text-sm font-semibold text-mw-blue hover:underline"
         >
-          + Add Data Point
+          + Add Entry
         </button>
       )}
 

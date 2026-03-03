@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'mw_one_page_plan_v1';
+const STORAGE_KEY = 'mw_one_page_plan_v2';
 
 export function saveToStorage(data) {
   try {
